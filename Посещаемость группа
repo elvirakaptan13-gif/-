@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#2c3e50">
+<title>Посещаемость</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: #f7f8fa; color: #1c1c1e; padding-bottom: 90px; }
+  header { position: sticky; top: 0; z-index: 10; background: #2c3e50; color: #fff; padding: 12px 14px; }
+  header h1 { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: .2px; }
+  .week-nav { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 14px; }
+  .week-nav button { background: rgba(255,255,255,.12); border: none; color: #fff; font-size: 18px; width: 34px; height: 34px; border-radius: 8px; cursor: pointer; }
+  .week-nav button:active { background: rgba(255,255,255,.25); }
+  .week-info { text-align: center; line-height: 1.25; }
+  .week-info small { opacity: .7; font-size: 11px; display: block; }
+
+  .nav-tabs { display: flex; background: #fff; border-bottom: 1px solid #e8eaee; position: sticky; top: 84px; z-index: 9; }
+  .nav-tab { flex: 1; padding: 12px 8px; font-size: 13px; border: none; background: none; color: #888; border-bottom: 2px solid transparent; cursor: pointer; }
+  .nav-tab.active { color: #2c3e50; border-bottom-color: #2c3e50; font-weight: 600; }
+
+  .sub-tabs { display: flex; gap: 6px; padding: 10px 14px 0; overflow-x: auto; }
+  .sub-tabs::-webkit-scrollbar { display: none; }
+  .sub-tab { flex: 0 0 auto; padding: 7px 12px; border-radius: 16px; border: 1px solid #e0e3e9; background: #fff; font-size: 12px; color: #555; cursor: pointer; }
+  .sub-tab.active { background: #2c3e50; color: #fff; border-color: #2c3e50; }
+  .sub-tab small { opacity: .7; font-size: 10px; }
+
+  .content { padding: 12px 14px; }
+  .card { background: #fff; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; border: 1px solid #eef0f3; }
+  .card h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 12px; color: #888; margin-bottom: 4px; }
+  .field input, .field select, .field textarea {
+    width: 100%; padding: 9px 10px; border: 1px solid #e0e3e9; border-radius: 8px; font-size: 14px; font-family: inherit; background: #fafbfc;
+  }
+  .field input:focus, .field textarea:focus { outline: none; border-color: #2c3e50; background: #fff; }
+  .field textarea { resize: vertical; min-height: 55px; }
+
+  .toolbar { display: flex; gap: 8px; margin-bottom: 10px; }
+  .toolbar button { flex: 1; padding: 10px; border: none; border-radius: 8px; font-size: 13px; background: #2c3e50; color: #fff; cursor: pointer; }
+  .toolbar button.ghost { background: #fff; color: #555; border: 1px solid #e0e3e9; }
+
+  .student { background: #fff; border-radius: 10px; padding: 11px 12px; margin-bottom: 8px; border: 1px solid #eef0f3; }
+  .student-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .student-name { font-size: 14.5px; font-weight: 500; flex: 1; }
+  .icon-btn { background: none; border: none; font-size: 15px; color: #b0b6bf; padding: 3px 6px; cursor: pointer; border-radius: 6px; }
+  .icon-btn:active { background: #f0f2f5; }
+  .student-meta { font-size: 11.5px; color: #8a919b; margin-top: 3px; }
+
+  .status-btns { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .status-btns button {
+    padding: 8px 2px; border: 1px solid #e8eaee; border-radius: 7px; background: #fafbfc;
+    font-size: 10.5px; color: #666; cursor: pointer; line-height: 1.15; white-space: nowrap;
+  }
+  .status-btns button.active.s-present { background: #27ae60; color: #fff; border-color: #27ae60; }
+  .status-btns button.active.s-late    { background: #e67e22; color: #fff; border-color: #e67e22; }
+  .status-btns button.active.s-valid   { background: #2980b9; color: #fff; border-color: #2980b9; }
+  .status-btns button.active.s-invalid { background: #c0392b; color: #fff; border-color: #c0392b; }
+  .status-btns button.active.s-excused { background: #8e44ad; color: #fff; border-color: #8e44ad; }
+
+  .note-row { margin-top: 7px; display: flex; gap: 6px; }
+  .note-row input { flex: 1; padding: 7px 9px; border: 1px solid #e8eaee; border-radius: 7px; font-size: 12px; background: #fafbfc; }
+
+  .photo-thumb { width: 46px; height: 46px; border-radius: 7px; object-fit: cover; cursor: pointer; border: 1px solid #e0e3e9; }
+
+  .stats { background: #fff; border-radius: 10px; padding: 10px 12px; font-size: 12px; color: #666; margin-bottom: 10px; border: 1px solid #eef0f3; line-height: 1.6; }
+  .stats b { color: #1c1c1e; }
+
+  .empty { text-align: center; color: #aab0b8; padding: 30px 10px; font-size: 13px; }
+
+  .add-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; padding: 10px 14px; border-top: 1px solid #e8eaee; display: flex; gap: 8px; z-index: 20; }
+  .add-bar input { flex: 1; padding: 10px 12px; border: 1px solid #e0e3e9; border-radius: 9px; font-size: 14px; background: #fafbfc; }
+  .add-bar button { padding: 10px 16px; border: none; border-radius: 9px; background: #2c3e50; color: #fff; font-size: 14px; cursor: pointer; }
+
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 100; display: none; align-items: center; justify-content: center; padding: 14px; }
+  .modal-bg.show { display: flex; }
+  .modal { background: #fff; border-radius: 12px; max-width: 500px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 16px; }
+  .modal h3 { margin: 0 0 12px; font-size: 15px; }
+
+  .photo-viewer { position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 200; display: none; align-items: center; justify-content: center; padding: 20px; }
+  .photo-viewer.show { display: flex; }
+  .photo-viewer img { max-width: 100%; max-height: 100%; border-radius: 6px; }
+  .photo-viewer .close { position: absolute; top: 14px; right: 14px; background: rgba(255,255,255,.15); border: none; color: #fff; font-size: 24px; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; }
+
+  .report-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.05); font-size: 12px; }
+  .report-table th, .report-table td { padding: 8px 6px; text-align: center; border-bottom: 1px solid #eef0f3; border-right: 1px solid #eef0f3; }
+  .report-table th:last-child, .report-table td:last-child { border-right: none; }
+  .report-table th { background: #f0f4f8; font-weight: 600; color: #2c3e50; }
+  .report-table td { color: #333; }
+  .report-table .col-name { text-align: left; padding-left: 10px; font-weight: 500; }
+  .report-table .col-total { font-weight: 600; }
+  .report-table tr.total-row td { background: #f0f4f8; font-weight: 600; color: #2c3e50; border-top: 2px solid #d0d7e0; }
+  .report-table .col-valid { color: #2980b9; }
+  .report-table .col-invalid { color: #c0392b; }
+
+  .export-bar { display: flex; gap: 8px; margin-top: 10px; }
+  .export-bar button { flex: 1; padding: 12px; border: none; border-radius: 9px; font-size: 14px; cursor: pointer; background: #c0392b; color: #fff; font-weight: 600;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Посещаемость</h1>
+  <div class="week-nav">
+    <button onclick="changeWeek(-1)">‹</button>
+    <div class="week-info">
+      <div id="weekLabel"></div>
+      <small id="weekDateLabel"></small>
+    </div>
+    <button onclick="changeWeek(1)">›</button>
+  </div>
+</header>
+
+<div class="nav-tabs">
+  <button class="nav-tab active" data-tab="journal" onclick="switchTab('journal')">Журнал</button>
+  <button class="nav-tab" data-tab="schedule" onclick="switchTab('schedule')">Расписание</button>
+  <button class="nav-tab" data-tab="report" onclick="switchTab('report')">Итоги</button>
+</div>
+
+<div id="content" class="content"></div>
+
+<div class="add-bar" id="addBar" style="display:none;">
+  <input type="text" id="newName" placeholder="Новый студент..." onkeydown="if(event.key==='Enter')addStudent()">
+  <button onclick="addStudent()">Добавить</button>
+</div>
+
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<div class="photo-viewer" id="photoViewer" onclick="if(event.target===this)closePhoto()">
+  <button class="close" onclick="closePhoto()">×</button>
+  <img id="photoViewerImg" src="">
+</div>
+
+<script>
+/* ===== СОСТОЯНИЕ ===== */
+const STORAGE_KEY = 'attendance_v5_empty'; // Изменен ключ, чтобы у подруги началось с чистого листа
+const DAYS = ['Пн','Вт','Ср','Чт','Пт','Сб'];
+const PERIODS = ['1 пара','2 пара','3 пара','4 пара'];
+const STATUSES = {
+  present: { label: 'Пришёл', cls: 's-present' },
+  late:    { label: 'Опоздал', cls: 's-late' },
+  valid:   { label: 'Уваж.', cls: 's-valid' },
+  invalid: { label: 'Неуваж.', cls: 's-invalid' },
+  excused: { label: 'Освоб.', cls: 's-excused' }
+};
+
+let state = load();
+if (!state.currentWeek) state.currentWeek = weekKey(new Date());
+if (!state.currentTab) state.currentTab = 'journal';
+
+function weekKey(d) {
+  const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = tmp.getUTCDay() || 7;
+  tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
+  return `${tmp.getUTCFullYear()}-W${String(weekNo).padStart(2,'0')}`;
+}
+function weekStartDate(key) {
+  const [y, w] = key.split('-W');
+  const year = parseInt(y), week = parseInt(w);
+  const simple = new Date(Date.UTC(year, 0, 1 + (week - 1) * 7));
+  const dow = simple.getUTCDay() || 7;
+  if (dow <= 4) simple.setUTCDate(simple.getUTCDate() - dow + 1);
+  else simple.setUTCDate(simple.getUTCDate() + 8 - dow);
+  return simple;
+}
+function changeWeek(delta) {
+  const start = weekStartDate(state.currentWeek);
+  start.setUTCDate(start.getUTCDate() + delta * 7);
+  state.currentWeek = weekKey(start);
+  save(); render();
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  // Пустой список студентов
+  return {
+    students: [],
+    schedule: {}, journal: {}, currentWeek: null, currentTab: 'journal'
+  };
+}
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch(e) { alert('Не хватает места в браузере! Удали старые фото.'); }
+}
+
+function esc(t) { return String(t).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
+function escJs(t) { return String(t).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+
+function getDaySchedule(week, day) { return state.schedule[week]?.[day] || [null,null,null,null]; }
+function getJournal(week, day, period) { return state.journal[week]?.[day]?.[period] || {}; }
+function setJournal(week, day, period, cell) {
+  if (!state.journal[week]) state.journal[week] = {};
+  if (!state.journal[week][day]) state.journal[week][day] = {};
+  state.journal[week][day][period] = cell;
+  save();
+}
+
+/* ===== СТУДЕНТЫ ===== */
+function addStudent() {
+  const input = document.getElementById('newName');
+  const name = input.value.trim();
+  if (!name) return;
+  if (state.students.includes(name)) { alert('Такой уже есть'); return; }
+  state.students.push(name);
+  state.students.sort((a,b) => a.localeCompare(b, 'ru')); // Автосортировка по алфавиту
+  input.value = '';
+  save(); render();
+}
+function removeStudent(name) {
+  if (!confirm('Удалить "' + name + '"? Все отметки тоже удалятся.')) return;
+  state.students = state.students.filter(n => n !== name);
+  Object.values(state.journal).forEach(w =>
+    Object.values(w).forEach(d =>
+      Object.values(d).forEach(p => delete p[name])
+    )
+  );
+  save(); render();
+}
+function renameStudent(oldName) {
+  const newName = prompt('Новое имя:', oldName);
+  if (newName === null) return;
+  const trimmed = newName.trim();
+  if (!trimmed || trimmed === oldName) return;
+  if (state.students.includes(trimmed)) { alert('Такое имя уже есть'); return; }
+
+  state.students = state.students.map(n => n === oldName ? trimmed : n);
+  state.students.sort((a,b) => a.localeCompare(b, 'ru'));
+
+  Object.values(state.journal).forEach(w =>
+    Object.values(w).forEach(d =>
+      Object.values(d).forEach(cell => {
+        if (cell[oldName]) {
+          cell[trimmed] = cell[oldName];
+          delete cell[oldName];
+        }
+      })
+    )
+  );
+  save(); render();
+}
+
+/* ===== ЖУРНАЛ ===== */
+function setStatus(name, status) {
+  const period = state.currentPeriod || PERIODS[0];
+  const cell = getJournal(state.currentWeek, state.currentDay, period);
+  const old = cell[name] || {};
+  if (status === 'none') delete cell[name];
+  else cell[name] = { ...old, status };
+  setJournal(state.currentWeek, state.currentDay, period, cell);
+  render();
+}
+function setNote(name, note) {
+  const period = state.currentPeriod || PERIODS[0];
+  const cell = getJournal(state.currentWeek, state.currentDay, period);
+  const old = cell[name] || { status: 'present' };
+  cell[name] = { ...old, note };
+  setJournal(state.currentWeek, state.currentDay, period, cell);
+  render();
+}
+function setAll(status) {
+  const period = state.currentPeriod || PERIODS[0];
+  const cell = {};
+  if (status !== 'none') state.students.forEach(n => cell[n] = { status });
+  setJournal(state.currentWeek, state.currentDay, period, cell);
+  render();
+}
+
+/* ===== РАСПИСАНИЕ ===== */
+let pendingPhoto = null;
+function editSchedule(day, periodIdx) {
+  const current = getDaySchedule(state.currentWeek, day)[periodIdx] || { subject:'', room:'', homework:'', photo:null };
+  pendingPhoto = null;
+  showModal(`
+    <h3>${day}, ${PERIODS[periodIdx]}</h3>
+    <div class="field"><label>Предмет</label><input id="sSubject" value="${esc(current.subject)}" placeholder="Математика"></div>
+    <div class="field"><label>Кабинет</label><input id="sRoom" value="${esc(current.room)}" placeholder="101"></div>
+    <div class="field"><label>Домашка</label><textarea id="sHw" placeholder="§12, упр. 5">${esc(current.homework)}</textarea></div>
+    <div class="field">
+      <label>Фото</label>
+      <input type="file" accept="image/*" onchange="previewPhoto(this)">
+      ${current.photo ? `<img src="${current.photo}" style="max-width:100%;margin-top:8px;border-radius:6px;">` : ''}
+    </div>
+    <div class="toolbar" style="margin-top:12px;">
+      <button onclick="saveSchedule(${DAYS.indexOf(day)}, ${periodIdx})">Сохранить</button>
+      <button class="ghost" onclick="clearSchedule(${DAYS.indexOf(day)}, ${periodIdx})">Очистить</button>
+      <button class="ghost" onclick="closeModal()">Отмена</button>
+    </div>
+  `);
+}
+function previewPhoto(input) {
+  const file = input.files[0];
+  if (!file) return;
+  if (file.size > 800000 && !confirm('Фото больше 800 КБ. Может не сохраниться. Продолжить?')) {
+    input.value = ''; return;
+  }
+  const reader = new FileReader();
+  reader.onload = (e) => { pendingPhoto = e.target.result; };
+  reader.readAsDataURL(file);
+}
+function saveSchedule(dayIdx, periodIdx) {
+  const day = DAYS[dayIdx];
+  const subject = document.getElementById('sSubject').value.trim();
+  const room = document.getElementById('sRoom').value.trim();
+  const homework = document.getElementById('sHw').value.trim();
+  if (!state.schedule[state.currentWeek]) state.schedule[state.currentWeek] = {};
+  if (!state.schedule[state.currentWeek][day]) state.schedule[state.currentWeek][day] = [null,null,null,null];
+  const old = state.schedule[state.currentWeek][day][periodIdx] || {};
+  const photo = pendingPhoto !== null ? pendingPhoto : (old.photo || null);
+  if (!subject && !room && !homework && !photo) {
+    state.schedule[state.currentWeek][day][periodIdx] = null;
+  } else {
+    state.schedule[state.currentWeek][day][periodIdx] = { subject, room, homework, photo };
+  }
+  pendingPhoto = null;
+  save(); closeModal(); render();
+}
+function clearSchedule(dayIdx, periodIdx) {
+  const day = DAYS[dayIdx];
+  if (state.schedule[state.currentWeek]?.[day]) {
+    state.schedule[state.currentWeek][day][periodIdx] = null;
+  }
+  pendingPhoto = null;
+  save(); closeModal(); render();
+}
+
+/* ===== РЕНДЕР ===== */
+function switchTab(tab) { state.currentTab = tab; save(); render(); }
+
+function render() {
+  const start = weekStartDate(state.currentWeek);
+  const end = new Date(start); end.setUTCDate(end.getUTCDate() + 5);
+  const fmt = d => d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+  document.getElementById('weekLabel').textContent = `${fmt(start)} – ${fmt(end)}`;
+  document.getElementById('weekDateLabel').textContent = `Неделя ${state.currentWeek.split('-W')[1]}`;
+
+  document.querySelectorAll('.nav-tab').forEach(b =>
+    b.classList.toggle('active', b.dataset.tab === state.currentTab));
+
+  const content = document.getElementById('content');
+  const addBar = document.getElementById('addBar');
+
+  if (state.currentTab === 'journal') {
+    addBar.style.display = 'flex';
+    renderJournal(content);
+  } else if (state.currentTab === 'schedule') {
+    addBar.style.display = 'none';
+    renderSchedule(content);
+  } else {
+    addBar.style.display = 'none';
+    renderReport(content);
+  }
+}
+
+function renderJournal(content) {
+  const day = state.currentDay || DAYS[0];
+  const period = state.currentPeriod || PERIODS[0];
+  const cell = getJournal(state.currentWeek, day, period);
+  const schedule = getDaySchedule(state.currentWeek, day)[PERIODS.indexOf(period)];
+
+  let html = `<div class="card" style="padding:9px 12px;">
+    <div class="student-meta">${schedule?.subject ? `<b style="color:#1c1c1e">${esc(schedule.subject)}</b>${schedule.room ? ' · каб. ' + esc(schedule.room) : ''}` : 'Предмет не указан (можно заполнить в «Расписании»)'}</div>
+  </div>`;
+
+  html += `<div class="sub-tabs" style="padding:0 0 6px;">`;
+  const start = new Date(weekStartDate(state.currentWeek));
+  DAYS.forEach(d => {
+    const date = new Date(start);
+    date.setDate(date.getDate() + DAYS.indexOf(d));
+    const ds = date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+    html += `<button class="sub-tab ${d===day?'active':''}" onclick="setDay('${d}')">${d} <small>${ds}</small></button>`;
+  });
+  html += `</div>`;
+
+  html += `<div class="sub-tabs" style="padding:0 0 8px;">`;
+  PERIODS.forEach(p => {
+    const sch = getDaySchedule(state.currentWeek, day)[PERIODS.indexOf(p)];
+    const label = sch?.subject ? p + ': ' + sch.subject : p;
+    html += `<button class="sub-tab ${p===period?'active':''}" onclick="setPeriod('${p}')">${esc(label)}</button>`;
+  });
+  html += `</div>`;
+
+  const c = { present:0, late:0, valid:0, invalid:0, excused:0, none:0 };
+  state.students.forEach(n => {
+    const s = cell[n]?.status || 'none';
+    if (c[s] !== undefined) c[s]++;
+  });
+  html += `<div class="stats">
+    Пришли: <b>${c.present}</b> · Опоздали: <b>${c.late}</b><br>
+    Уваж.: <b>${c.valid}</b> · Неуваж.: <b>${c.invalid}</b> · Освоб.: <b>${c.excused}</b> · Не отмечено: <b>${c.none}</b>
+  </div>`;
+
+  html += `<div class="toolbar">
+    <button onclick="setAll('present')">Все пришли</button>
+    <button class="ghost" onclick="setAll('none')">Сбросить пару</button>
+  </div>`;
+
+  if (state.students.length === 0) {
+    html += `<div class="empty">Список пуст.<br>Добавь студентов в поле внизу 👇</div>`;
+  }
+
+  state.students.forEach(name => {
+    const data = cell[name] || {};
+    const st = data.status || 'none';
+    const note = data.note || '';
+    html += `<div class="student">
+      <div class="student-top">
+        <span class="student-name">${esc(name)}</span>
+        <button class="icon-btn" onclick="renameStudent('${escJs(name)}')" title="Переименовать">✎</button>
+        <button class="icon-btn" onclick="removeStudent('${escJs(name)}')" title="Удалить">✕</button>
+      </div>
+      <div class="status-btns">
+        ${Object.entries(STATUSES).map(([k, v]) =>
+          `<button class="${v.cls} ${st===k?'active':''}" onclick="setStatus('${escJs(name)}','${k}')">${v.label}</button>`
+        ).join('')}
+      </div>
+      <div class="note-row">
+        <input type="text" placeholder="Причина / заметка" value="${esc(note)}"
+          onchange="setNote('${escJs(name)}', this.value)">
+      </div>
+    </div>`;
+  });
+
+  content.innerHTML = html;
+}
+
+function setDay(d) { state.currentDay = d; save(); render(); }
+function setPeriod(p) { state.currentPeriod = p; save(); render(); }
+
+function renderSchedule(content) {
+  const day = state.currentDay || DAYS[0];
+  const schedule = getDaySchedule(state.currentWeek, day);
+  let html = '';
+
+  html += `<div class="sub-tabs" style="padding:0 0 8px;">`;
+  const start = new Date(weekStartDate(state.currentWeek));
+  DAYS.forEach(d => {
+    const date = new Date(start);
+    date.setDate(date.getDate() + DAYS.indexOf(d));
+    const ds = date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+    html += `<button class="sub-tab ${d===day?'active':''}" onclick="setDay('${d}')">${d} <small>${ds}</small></button>`;
+  });
+  html += `</div>`;
+
+  PERIODS.forEach((p, idx) => {
+    const s = schedule[idx];
+    if (s && (s.subject || s.room || s.homework || s.photo)) {
+      html += `<div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+          <div style="flex:1;">
+            <h3>${p}${s.subject ? ': ' + esc(s.subject) : ''}${s.room ? ' · каб. ' + esc(s.room) : ''}</h3>
+            ${s.homework ? `<div class="student-meta">ДЗ: ${esc(s.homework)}</div>` : ''}
+            ${s.photo ? `<img src="${s.photo}" class="photo-thumb" style="margin-top:8px;" onclick="openPhoto('${escJs(s.photo)}')">` : ''}
+          </div>
+          <button class="icon-btn" onclick="editSchedule('${day}', ${idx})">✎</button>
+        </div>
+      </div>`;
+    } else {
+      html += `<div class="card" style="padding:10px 12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="color:#aab0b8;font-size:13px;">${p} — пусто</span>
+          <button class="icon-btn" onclick="editSchedule('${day}', ${idx})">+</button>
+        </div>
+      </div>`;
+    }
+  });
+
+  content.innerHTML = html;
+}
+
+function renderReport(content) {
+  content.innerHTML = `
+  <div class="card">
+    <h3>Итоги за период</h3>
+    <div class="help">В подсчёт идут только «Уваж.» и «Неуваж.». 1 пропуск = 2 часа.</div>
+  </div>
+  <div class="card">
+    <div class="field"><label>С</label><input type="date" id="dateFrom" value="${localDate(new Date(Date.now() - 30*86400000))}"></div>
+    <div class="field"><label>По</label><input type="date" id="dateTo" value="${localDate(new Date())}"></div>
+    <button style="width:100%;padding:11px;border:none;border-radius:9px;background:#2c3e50;color:#fff;font-size:14px;cursor:pointer;" onclick="calcReport()">Посчитать</button>
+  </div>
+  <div id="reportResult"></div>`;
+}
+
+function localDate(d) {
+  const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), day = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+
+let lastReport = null;
+
+function calcReport() {
+  const from = document.getElementById('dateFrom').value;
+  const to = document.getElementById('dateTo').value;
+  if (!from || !to) { alert('Заполни даты'); return; }
+
+  const result = {};
+  state.students.forEach(n => result[n] = { valid: 0, invalid: 0, totalHours: 0 });
+
+  Object.keys(state.journal).forEach(week => {
+    const startOfWeek = weekStartDate(week);
+    Object.keys(state.journal[week]).forEach(day => {
+      const dayIdx = DAYS.indexOf(day);
+      if (dayIdx === -1) return;
+      const date = new Date(startOfWeek);
+      date.setUTCDate(date.getUTCDate() + dayIdx);
+      const dateStr = localDate(date);
+      if (dateStr < from || dateStr > to) return;
+
+      Object.values(state.journal[week][day]).forEach(cell => {
+        Object.entries(cell).forEach(([name, data]) => {
+          if (!result[name]) result[name] = { valid: 0, invalid: 0, totalHours: 0 };
+          if (data.status === 'valid')   { result[name].valid++;   result[name].totalHours += 2; }
+          if (data.status === 'invalid') { result[name].invalid++; result[name].totalHours += 2; }
+        });
+      });
+    });
+  });
+
+  lastReport = { from, to, result };
+
+  let html = `<div style="overflow-x:auto;"><table class="report-table">
+    <thead>
+      <tr>
+        <th style="width:30px;">№</th>
+        <th class="col-name">Фамилия</th>
+        <th>Всего</th>
+        <th>По уваж.</th>
+        <th>По неуваж.</th>
+      </tr>
+    </thead>
+    <tbody>`;
+  
+  let anyData = false;
+  state.students.forEach((name, index) => {
+    const r = result[name];
+    if (r.valid || r.invalid) anyData = true;
+    html += `<tr>
+      <td>${index + 1}</td>
+      <td class="col-name">${esc(name)}</td>
+      <td class="col-total">${r.totalHours}</td>
+      <td class="col-valid">${r.valid * 2}</td>
+      <td class="col-invalid">${r.invalid * 2}</td>
+    </tr>`;
+  });
+  
+  if (!anyData) html += `<tr><td colspan="5" style="padding:15px;color:#999;">Нет отметок за этот период</td></tr>`;
+  
+  const tv = Object.values(result).reduce((s,r) => s + r.valid, 0);
+  const ti = Object.values(result).reduce((s,r) => s + r.invalid, 0);
+  const tTotal = tv * 2 + ti * 2;
+
+  html += `<tr class="total-row">
+      <td colspan="2" class="col-name">Итого по группе</td>
+      <td>${tTotal}</td>
+      <td>${tv * 2}</td>
+      <td>${ti * 2}</td>
+    </tr>
+  </tbody></table></div>`;
+
+  html += `<div class="export-bar">
+    <button onclick="exportPDF()">Скачать PDF</button>
+  </div>`;
+
+  document.getElementById('reportResult').innerHTML = html;
+}
+
+async function exportPDF() {
+  if (!lastReport) { alert('Сначала нажми «Посчитать»'); return; }
+  
+  const { from, to, result } = lastReport;
+  
+  try {
+    const { jsPDF } = window.jspdf;
+    
+    // Скачиваем шрифт для поддержки кириллицы
+    const response = await fetch('https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.66/fonts/Roboto/Roboto-Regular.ttf');
+    const fontBuffer = await response.arrayBuffer();
+    
+    // Конвертируем в base64
+    let binary = '';
+    const bytes = new Uint8Array(fontBuffer);
+    const len = bytes.byteLength;
+    for (let i = 0; i < len; i++) {
+        binary += String.fromCharCode(bytes[i]);
+    }
+    const fontBase64 = window.btoa(binary);
+
+    const doc = new jsPDF('p', 'mm', 'a4');
+    
+    // Добавляем шрифт в PDF
+    doc.addFileToVFS('Roboto-Regular.ttf', fontBase64);
+    doc.addFont('Roboto-Regular.ttf', 'Roboto', 'normal');
+    doc.setFont('Roboto');
+
+    // Заголовки
+    doc.setFontSize(16);
+    doc.text(`Отчёт о посещаемости ${from}-${to}`, 14, 20);
+    
+    doc.setFontSize(10);
+    doc.setTextColor(100);
+    doc.text("Группа 211 • Сводная ведомость пропущенных учебных часов", 14, 27);
+
+    // Данные для таблицы
+    const bodyData = [];
+    state.students.forEach((name, index) => {
+      const r = result[name] || { valid:0, invalid:0, totalHours:0 };
+      bodyData.push([
+        index + 1,
+        name,
+        r.totalHours,
+        r.valid * 2,
+        r.invalid * 2
+      ]);
+    });
+
+    const tv = Object.values(result).reduce((s,r) => s + r.valid, 0);
+    const ti = Object.values(result).reduce((s,r) => s + r.invalid, 0);
+    const tTotal = tv * 2 + ti * 2;
+
+    bodyData.push([
+      { content: 'Итого по группе', colSpan: 2, styles: { halign: 'left', fontStyle: 'bold' } },
+      { content: tTotal, styles: { fontStyle: 'bold' } },
+      { content: tv * 2, styles: { fontStyle: 'bold' } },
+      { content: ti * 2, styles: { fontStyle: 'bold' } }
+    ]);
+
+    // Генерация таблицы
+    doc.autoTable({
+      startY: 35,
+      head: [['№', 'Фамилия', 'Всего', 'По уважительной', 'По неуважительной']],
+      body: bodyData,
+      theme: 'grid',
+      styles: { font: 'Roboto', fontSize: 10, cellPadding: 3, textColor: [50, 50, 50] },
+      headStyles: { fillColor: [44, 62, 80], textColor: 255, fontStyle: 'normal', halign: 'center' },
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 12 },
+        1: { halign: 'left', cellWidth: 70 },
+        2: { halign: 'center', cellWidth: 25 },
+        3: { halign: 'center', cellWidth: 35 },
+        4: { halign: 'center', cellWidth: 35 }
+      },
+      alternateRowStyles: { fillColor: [248, 249, 250] },
+      didParseCell: function(data) {
+        if (data.section === 'body' && data.row.index === bodyData.length - 1) {
+          data.cell.styles.fillColor = [240, 244, 248];
+          data.cell.styles.textColor = [44, 62, 80];
+        }
+      }
+    });
+
+    // Сохраняем
+    doc.save(`Отчет_${from}_${to}.pdf`);
+  } catch(e) {
+    console.error(e);
+    alert('Ошибка при создании PDF. Проверь интернет — нужен для загрузки русского шрифта.');
+  }
+}
+
+/* ===== МОДАЛКИ ===== */
+function showModal(html) {
+  document.getElementById('modalContent').innerHTML = html;
+  document.getElementById('modalBg').classList.add('show');
+}
+function closeModal() {
+  document.getElementById('modalBg').classList.remove('show');
+  pendingPhoto = null;
+}
+function openPhoto(src) {
+  document.getElementById('photoViewerImg').src = src;
+  document.getElementById('photoViewer').classList.add('show');
+}
+function closePhoto() {
+  document.getElementById('photoViewer').classList.remove('show');
+}
+
+render();
+</script>
+</body>
+</html>
